@@ -1,0 +1,50 @@
+name: "Container Build and Policy Validation"
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-validate:
+    name: "Build and Validate Container"
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Checkout ingot-secure policies
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: ingotadp/ingot-secure
+          ref: 9e210d8c0a35966d24803e6799083ce5dd4ffb95
+          path: .ingot-secure
+
+      - name: Install Conftest and Trivy
+        run: |
+          curl -fsSL https://github.com/open-policy-agent/conftest/releases/download/v0.71.1/conftest_0.71.1_Linux_x86_64.tar.gz | tar -xz -C /usr/local/bin conftest
+          curl -fsSL https://github.com/aquasecurity/trivy/releases/download/v0.76.2/trivy_0.76.2_Linux-64bit.tar.gz | tar -xz -C /usr/local/bin trivy
+
+      - name: Validate Dockerfile against OPA policy (Conftest)
+        run: |
+          conftest test \
+            --policy .ingot-secure/policies/containers \
+            --namespace ingot.containers.security \
+            Dockerfile
+
+      - name: Build hermetic container image
+        run: |
+          docker build \
+            --tag "ingot-ref:${{ github.sha }}" \
+            .
+
+      - name: Scan built image for HIGH/CRITICAL CVEs (Trivy)
+        run: |
+          trivy image \
+            --severity HIGH,CRITICAL \
+            --exit-code 1 \
+            "ingot-ref:${{ github.sha }}"
