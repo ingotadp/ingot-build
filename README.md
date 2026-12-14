@@ -10,6 +10,10 @@
 
 # Ingot - Build
 
+[![Build](https://github.com/ingotadp/ingot-build/actions/workflows/build.yml/badge.svg)](https://github.com/ingotadp/ingot-build/actions/workflows/build.yml)
+[![Security Gate](https://github.com/ingotadp/ingot-build/actions/workflows/security-gate.yml/badge.svg)](https://github.com/ingotadp/ingot-build/actions/workflows/security-gate.yml)
+[![Licence: MIT](https://img.shields.io/badge/Licence-MIT-green.svg)](https://github.com/ingotadp/ingot-build/blob/main/LICENSE)
+
 <div align="justify">
 
 > Reusable workflow orchestration and container build engine for IngotADP.   
