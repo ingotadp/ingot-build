@@ -8,6 +8,11 @@ on:
 
 permissions:
   contents: read
+  id-token: write
+
+env:
+  REGISTRY_HOST: "europe-west2-docker.pkg.dev"
+  IMAGE_PATH: "europe-west2-docker.pkg.dev/ingotadp-core/ingot-artifacts/ingot-ref"
 
 jobs:
   build-and-validate:
@@ -39,7 +44,8 @@ jobs:
       - name: Build hermetic container image
         run: |
           docker build \
-            --tag "ingot-ref:${{ github.sha }}" \
+            --tag "${IMAGE_PATH}:${{ github.sha }}" \
+            --tag "${IMAGE_PATH}:latest" \
             .
 
       - name: Scan built image for HIGH/CRITICAL CVEs (Trivy)
@@ -47,4 +53,20 @@ jobs:
           trivy image \
             --severity HIGH,CRITICAL \
             --exit-code 1 \
-            "ingot-ref:${{ github.sha }}"
+            "${IMAGE_PATH}:${{ github.sha }}"
+
+      - name: Authenticate to Google Cloud via WIF
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: google-github-actions/auth@c200f3691d83b41bf9bbd8638997a462592937ed # v2
+        with:
+          workload_identity_provider: "projects/76811299324/locations/global/workloadIdentityPools/ingot-github-pool/providers/ingot-github-provider"
+          service_account: "ingot-build-runner@ingotadp-core.iam.gserviceaccount.com"
+
+      - name: Configure Docker for Artifact Registry and Push
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          gcloud auth configure-docker "${REGISTRY_HOST}" --quiet
+          docker push "${IMAGE_PATH}:${{ github.sha }}"
+          docker push "${IMAGE_PATH}:latest"
+          DIGEST=$(docker inspect --format='{{index .RepoDigests 0}}' "${IMAGE_PATH}:${{ github.sha }}")
+          echo "Published immutable image digest: ${DIGEST}"
